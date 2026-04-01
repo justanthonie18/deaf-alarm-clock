@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visual &amp; vibration alarm</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --danger: #f85149;
+      --flash-a: #ffffff;
+      --flash-b: #f85149;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    h1 {
+      font-size: clamp(1.25rem, 4vw, 1.75rem);
+      font-weight: 600;
+      margin: 0 0 0.5rem;
+      text-align: center;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.95rem;
+      text-align: center;
+      max-width: 28rem;
+      margin-bottom: 2rem;
+      line-height: 1.5;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: min(100%, 22rem);
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    input[type="time"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      font-size: 1.25rem;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: var(--bg);
+      color: var(--text);
+      margin-bottom: 1rem;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .row input[type="checkbox"] {
+      width: 1.25rem;
+      height: 1.25rem;
+      accent-color: var(--accent);
+    }
+
+    .row label {
+      margin: 0;
+      flex: 1;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(2.5rem, 10vw, 4rem);
+      font-weight: 700;
+      text-align: center;
+      margin: 1rem 0 1.25rem;
+      letter-spacing: 0.02em;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--accent);
+      min-height: 1.4em;
+    }
+
+    .status.idle {
+      color: var(--muted);
+    }
+
+    button {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 0.5rem;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0d1117;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .hint {
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Alarm overlay */
+    #alarmOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      animation: flashBg 0.5s step-end infinite;
+    }
+
+    #alarmOverlay.active {
+      display: flex;
+    }
+
+    @keyframes flashBg {
+      0%,
+      49% {
+        background: var(--flash-a);
+      }
+      50%,
+      100% {
+        background: var(--flash-b);
+      }
+    }
+
+    .alarm-msg {
+      font-size: clamp(2rem, 12vw, 5rem);
+      font-weight: 800;
+      text-align: center;
+      padding: 1rem;
+      color: #0d1117;
+      text-shadow: 0 0 2px #fff;
+      animation: flashText 0.5s step-end infinite;
+    }
+
+    @keyframes flashText {
+      0%,
+      49% {
+        color: #b42318;
+      }
+      50%,
+      100% {
+        color: #0d1117;
+      }
+    }
+
+    .stop-btn {
+      margin-top: 2rem;
+      width: min(90%, 20rem);
+      padding: 1.25rem;
+      font-size: 1.35rem;
+      background: #0d1117;
+      color: #fff;
+      border: 4px solid #fff;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .stop-btn:focus {
+      outline: 4px solid #58a6ff;
+      outline-offset: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Visual &amp; vibration alarm</h1>
+  <p class="sub">
+    Designed for people who do not rely on sound: full-screen flashing, optional phone vibration, and
+    optional notifications. Keep this tab open and, on mobile, avoid silent mode blocking vibration if
+    your device requires it.
+  </p>
+
+  <div class="panel">
+    <div class="clock" id="nowClock" aria-live="polite">--:--:--</div>
+    <label for="alarmTime">Alarm time</label>
+    <input type="time" id="alarmTime" step="60" />
+    <div class="row">
+      <input type="checkbox" id="optVibrate" checked />
+      <label for="optVibrate">Vibration (phones &amp; supported devices)</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="optNotify" checked />
+      <label for="optNotify">Browser notification when alarm fires</label>
+    </div>
+    <p class="status idle" id="status">Set a time and arm the alarm.</p>
+    <button type="button" class="btn-primary" id="btnArm">Arm alarm</button>
+    <button type="button" class="btn-danger" id="btnDisarm" hidden>Cancel alarm</button>
+    <p class="hint">
+      When the alarm triggers, the screen flashes and (if enabled) vibrates until you tap
+      <strong>Stop alarm</strong>. For notifications, allow permission when your browser asks.
+    </p>
+  </div>
+
+  <div id="alarmOverlay" role="alertdialog" aria-modal="true" aria-labelledby="alarmTitle">
+    <div class="alarm-msg" id="alarmTitle">ALARM</div>
+    <button type="button" class="stop-btn" id="btnStop">Stop alarm</button>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const nowClock = $("nowClock");
+      const alarmTime = $("alarmTime");
+      const optVibrate = $("optVibrate");
+      const optNotify = $("optNotify");
+      const status = $("status");
+      const btnArm = $("btnArm");
+      const btnDisarm = $("btnDisarm");
+      const overlay = $("alarmOverlay");
+      const btnStop = $("btnStop");
+
+      let armed = false;
+      let alarmAt = null;
+      let tickId = null;
+      let vibrateId = null;
+
+      function pad(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function tickClock() {
+        const d = new Date();
+        nowClock.textContent =
+          pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      }
+
+      function parseTodayAlarm(hours, minutes) {
+        const d = new Date();
+        d.setHours(hours, minutes, 0, 0);
+        return d;
+      }
+
+      function getAlarmDateFromInput() {
+        const v = alarmTime.value;
+        if (!v) return null;
+        const [h, m] = v.split(":").map(Number);
+        let target = parseTodayAlarm(h, m);
+        const now = new Date();
+        if (target <= now) {
+          target = new Date(target.getTime() + 24 * 60 * 60 * 1000);
+        }
+        return target;
+      }
+
+      async function requestNotifyPermission() {
+        if (!optNotify.checked || !("Notification" in window)) return;
+        if (Notification.permission === "default") {
+          await Notification.requestPermission();
+        }
+      }
+
+      function stopVibration() {
+        if (vibrateId) {
+          clearInterval(vibrateId);
+          vibrateId = null;
+        }
+        if (navigator.vibrate) {
+          navigator.vibrate(0);
+        }
+      }
+
+      function startVibrationLoop() {
+        if (!optVibrate.checked || !navigator.vibrate) return;
+        const pattern = [400, 150, 400, 150, 600];
+        function buzz() {
+          navigator.vibrate(pattern);
+        }
+        buzz();
+        vibrateId = setInterval(buzz, pattern.reduce((a, b) => a + b, 0));
+      }
+
+      function triggerAlarm() {
+        if (tickId) {
+          clearInterval(tickId);
+          tickId = null;
+        }
+        armed = false;
+        alarmAt = null;
+        btnDisarm.hidden = true;
+        btnArm.disabled = false;
+        status.textContent = "Alarm ringing — stop it below.";
+        status.classList.remove("idle");
+
+        overlay.classList.add("active");
+        document.body.style.overflow = "hidden";
+        startVibrationLoop();
+
+        if (optNotify.checked && "Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Alarm", { body: "Visual alarm is active.", requireInteraction: true });
+          } catch (_) {}
+        }
+
+        btnStop.focus();
+      }
+
+      function checkAlarm() {
+        if (!armed || !alarmAt) return;
+        const now = Date.now();
+        if (now >= alarmAt.getTime()) {
+          clearInterval(tickId);
+          tickId = null;
+          triggerAlarm();
+        }
+      }
+
+      btnArm.addEventListener("click", async () => {
+        const target = getAlarmDateFromInput();
+        if (!target) {
+          status.textContent = "Choose a valid alarm time.";
+          return;
+        }
+        await requestNotifyPermission();
+        armed = true;
+        alarmAt = target;
+        btnDisarm.hidden = false;
+        btnArm.disabled = true;
+        status.textContent =
+          "Armed for " +
+          pad(target.getHours()) +
+          ":" +
+          pad(target.getMinutes()) +
+          " (" +
+          target.toLocaleDateString() +
+          ").";
+        status.classList.remove("idle");
+        if (!tickId) {
+          tickId = setInterval(checkAlarm, 250);
+        }
+      });
+
+      btnDisarm.addEventListener("click", () => {
+        armed = false;
+        alarmAt = null;
+        if (tickId) {
+          clearInterval(tickId);
+          tickId = null;
+        }
+        btnDisarm.hidden = true;
+        btnArm.disabled = false;
+        status.textContent = "Alarm cancelled.";
+        status.classList.add("idle");
+      });
+
+      btnStop.addEventListener("click", () => {
+        stopVibration();
+        overlay.classList.remove("active");
+        document.body.style.overflow = "";
+        status.textContent = "Set a time and arm the alarm.";
+        status.classList.add("idle");
+      });
+
+      tickClock();
+      setInterval(tickClock, 1000);
+
+      const d = new Date();
+      alarmTime.value = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    })();
+  </script>
+</body>
+</html>
